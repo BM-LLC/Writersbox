@@ -37,6 +37,13 @@ let PORT=0;const srv=http.createServer((q,r)=>{const f=path.join(dir,decodeURICo
  click(w,d.querySelector('#secs .chip'));click(w,[...d.querySelectorAll('#sheet [data-c]')].pop());
  ok(S().sections[0].bars[0].includes('_'),'split chord '+S().sections[0].bars[0]);
  ok(w.BM.writer.render(S()).parts.keys.length>0,'renders after split');
+ // 8th pad: the I an octave up, pads in numeral order (Lite, Dec 16)
+ click(w,d.querySelectorAll('#secs .chip')[1]);const pads=[...d.querySelectorAll('#sheet [data-c]')];
+ ok(pads.length===9&&pads[7].dataset.c===w.BM.writer.diatonic(S())[0]+'^','8 pads + Split, last pad is I up an octave');
+ ok(pads.slice(0,8).map(x=>x.querySelector('small').textContent).join(' ')==='i ii° III iv v VI VII i↑','pad numerals in order (minor)');
+ click(w,pads[7]);ok(/\^$/.test(S().sections[0].bars[1])&&d.querySelectorAll('#secs .chip')[1].textContent.indexOf('^')<0,'octave pad picked, card shows no ^');
+ {const sel2=d.querySelector('#key');sel2.value='G';sel2.dispatchEvent(new w.Event('change',{bubbles:true}));
+  ok(S().sections[0].bars[1]===w.BM.writer.diatonic(S())[0]+'^','key change keeps the octave pad: '+S().sections[0].bars[1])}
  // name, times, dice
  const nm=S().sections[0].name;click(w,d.querySelector('[data-act=name]'));ok(S().sections[0].name!==nm,'rename '+nm+'→'+S().sections[0].name);
  click(w,d.querySelector('[data-act=times]'));ok(S().sections[0].times===4,'times 2→4');

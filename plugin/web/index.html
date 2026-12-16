@@ -51,6 +51,14 @@ option{background:#261c45;color:#f4ecd8}
 .chip{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 4px;text-align:center;font-weight:800;font-size:18px;min-height:52px}
 .chip.play{border-color:var(--teal);box-shadow:0 0 0 2px rgba(95,211,224,.35) inset}
 .chip small{display:block;font-size:10px;color:var(--mute);font-weight:700}
+/* chord cards (Lite, Dec 16): brighter cards in the section's colour, big chord names, readable numerals */
+.bars{--c:214,178,94}
+.bars .chip{min-height:72px;padding:10px 4px;border-radius:12px;font-size:clamp(20px,2.6vw,26px);line-height:1.05;color:#fff;white-space:nowrap;overflow:hidden;
+ background:linear-gradient(180deg,rgba(var(--c),.26),rgba(var(--c),.10));border-color:rgba(var(--c),.7)}
+.bars .chip small{font-size:14px;margin-top:4px;color:rgba(255,255,255,.78);letter-spacing:.5px}
+.bars .chip.play{background:linear-gradient(180deg,rgba(var(--c),.55),rgba(var(--c),.28));border-color:rgb(var(--c));box-shadow:0 0 12px rgba(var(--c),.6)}
+.grid .chip small{font-size:13px;color:#d9d3f7}
+.chip sup.o8{font-size:.8em;margin-left:2px}
 .add{width:100%;border:1px dashed var(--line);border-radius:14px;padding:10px;color:var(--mute);font-weight:800}
 /* parts */
 .part{display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
@@ -100,7 +108,7 @@ kbd{background:#2c2350;border:1px solid var(--line);border-bottom-width:2px;bord
 .toast.show{opacity:1}
 .help p{margin:6px 0;color:#ddd3f0}
 .help b{color:var(--gold2)}
-@media (max-width:560px){.bars{grid-template-columns:repeat(2,1fr)}.part{grid-template-columns:auto 1fr auto}.part .save{display:none}.build{width:100%;margin-left:0}.chip{font-size:17px}}
+@media (max-width:560px){.bars{grid-template-columns:repeat(2,1fr)}.bars .chip{font-size:22px}.part{grid-template-columns:auto 1fr auto}.part .save{display:none}.build{width:100%;margin-left:0}.chip{font-size:17px}}
 </style>
 </head>
 <body>
@@ -207,7 +215,7 @@ $('#genre').onchange=e=>{song=W.setGenre(song,e.target.value);changed();toast(e.
 $('#build').onclick=()=>{unlock();song=W.build(song);changed();coachMark('build');toast('New song')};
 /* changing key or mode keeps each chord's place in the key */
 function reKey(key,mode){const old=W.diatonic(song);song.key=key;song.mode=mode;const nw=W.diatonic(song);
- song.sections.forEach(sec=>{sec.bars=sec.bars.map(b=>b.split('_').map(c=>{const i=old.indexOf(c);return i>=0?nw[i]:c}).join('_'))});changed()}
+ song.sections.forEach(sec=>{sec.bars=sec.bars.map(b=>b.split('_').map(c=>{const u=/\^$/.test(c)?'^':'',i=old.indexOf(c.replace(/\^$/,''));return i>=0?nw[i]+u:c}).join('_'))});changed()}
 
 /* ---------- sections ---------- */
 let curBar=-1;
@@ -220,10 +228,15 @@ function render(){
   return`<div class="sec" data-i="${i}"><div class="sech"><button class="sname" data-act="name">${sec.name}</button>
   <button class="times" data-act="times">\u00d7${sec.times||1}</button><div class="sp"></div>
   <button class="icon" data-act="dice" title="New drums">\u2684</button></div>
-  <div class="bars">${sec.bars.map((b,j)=>{const dI=deg.indexOf(b);return`<button class="chip" data-act="chord" data-j="${j}" data-start="${start}" data-len="${sec.bars.length}" data-times="${sec.times||1}">${b.replace('_',' ')}<small>${dI>=0?RN(dI):'&nbsp;'}</small></button>`}).join('')}</div></div>`}).join('');
+  <div class="bars" style="--c:${SECC[i%SECC.length]}">${sec.bars.map((b,j)=>`<button class="chip" data-act="chord" data-j="${j}" data-start="${start}" data-len="${sec.bars.length}" data-times="${sec.times||1}">${chordLabel(b)}<small>${numeral(b,deg)}</small></button>`).join('')}</div></div>`}).join('');
  $('#addSec').style.display=song.sections.length>=4?'none':'';
  renderParts();markBar()}
 const RN=i=>(song.mode==='minor'?['i','ii\u00b0','III','iv','v','VI','VII']:['I','ii','iii','IV','V','vi','vii\u00b0'])[i];
+/* section colours for the chord cards: gold, pink, blue, teal */
+const SECC=['214,178,94','236,110,170','110,150,240','95,211,224'];
+/* "C^" is the I chord an octave up (the 8th pad); "C_G" splits the bar */
+const chordLabel=b=>b.split('_').map(c=>c.replace(/\^$/,'')).join(' ');
+function numeral(b,deg){const up=/\^$/.test(b),i=deg.indexOf(b.replace(/\^$/,''));return i<0?'&nbsp;':RN(i)+(up?'<sup class="o8">\u2191</sup>':'')}
 $('#secs').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||swiped)return;const i=+b.closest('.sec').dataset.i,sec=song.sections[i];
  if(b.dataset.act==='name'){const N=W.NAMES,used=song.sections.filter(x=>x!==sec).map(x=>x.name);let k=N.indexOf(sec.name);for(let n=0;n<N.length;n++){k=(k+1)%N.length;if(!used.includes(N[k]))break}sec.name=N[k];changed()}
  else if(b.dataset.act==='times'){const T=[1,2,4];sec.times=T[(T.indexOf(sec.times||1)+1)%T.length];changed()}
@@ -242,9 +255,10 @@ let swiped=false;
   if(live){swiped=true;setTimeout(()=>swiped=false,400);
    if(dx>th){if(song.sections.length<=1){toast('Keep one section')}else{song.sections.splice(+el.dataset.i,1);changed()}}}
   el.style.transform='';el.style.opacity='';el=null})})();
-function chordPicker(i,j){const sec=song.sections[i],deg=W.diatonic(song),cur=sec.bars[j];
- sheet(`<h3>${sec.name} \u00b7 bar ${j+1}</h3><div class="grid">${deg.map((c,k)=>`<button class="chip${c===cur?' sel':''}" data-c="${c}">${c}<small>${RN(k)}</small></button>`).join('')}
-  <button class="chip" data-c="${cur.split('_')[0]}_${deg[4]}">Split<small>${cur.split('_')[0]} ${deg[4]}</small></button></div>`,e=>{const b=e.target.closest('[data-c]');if(!b)return;
+function chordPicker(i,j){const sec=song.sections[i],deg=W.diatonic(song),cur=sec.bars[j],pads=deg.concat(deg[0]+'^'),c0=cur.split('_')[0];
+ /* 8 pads in numeral order like Lite: I ii iii IV V vi vii\u00b0 and the I an octave up */
+ sheet(`<h3>${sec.name} \u00b7 bar ${j+1}</h3><div class="grid">${pads.map(c=>`<button class="chip${c===cur?' sel':''}" data-c="${c}"${/\^$/.test(c)?' aria-label="'+chordLabel(c)+' octave up"':''}>${chordLabel(c)}<small>${numeral(c,deg)}</small></button>`).join('')}
+  <button class="chip" data-c="${c0}_${deg[4]}">Split<small>${chordLabel(c0)} ${deg[4]}</small></button></div>`,e=>{const b=e.target.closest('[data-c]');if(!b)return;
   sec.bars[j]=b.dataset.c;closeSheet();changed();if(NATIVE||ctx)previewChord(b.dataset.c)})}
 
 /* ---------- parts ---------- */
@@ -292,7 +306,7 @@ function unlock(){if(NATIVE)return;if(!ctx){ctx=new (window.AudioContext||window
  Object.values(DR).forEach(k=>fetch(`drums/${k}_h1.mp3`).then(r=>r.arrayBuffer()).then(a=>ctx.decodeAudioData(a)).then(b=>drumBuf[k]=b).catch(()=>{}))}
  BMSampler.unlock(ctx)}
 function hitDrum(p,when,v){const b=drumBuf[DR[p]];if(!b)return;const s=ctx.createBufferSource(),gn=ctx.createGain();s.buffer=b;gn.gain.value=(v/127)*.9;s.connect(gn).connect(master);s.start(when)}
-function previewChord(c){const v=BM.arrange.voicing(c.split('_')[0],'piano');if(!v)return;if(NATIVE){call('previewNotes',v.p.concat(v.lo||[]));return}unlock();if(!inst.keys)return;const t=ctx.currentTime+.02;v.p.concat(v.lo||[]).forEach(p=>inst.keys.play(master,p,t,1.2,.7))}
+function previewChord(c){const [nm,u]=W.up(c.split('_')[0]),v=BM.arrange.voicing(nm,'piano');if(!v)return;const ns=v.p.concat(v.lo||[]).map(p=>p+u);if(NATIVE){call('previewNotes',ns);return}unlock();if(!inst.keys)return;const t=ctx.currentTime+.02;ns.forEach(p=>inst.keys.play(master,p,t,1.2,.7))}
 function startWeb(){unlock();const r=W.render(song),spt=60/song.bpm/r.ppq;evs=[];
  for(const k of ['drums','bass','keys'])r.parts[k].forEach(n=>evs.push({k,t:n.t*spt,d:n.d*spt,p:n.p,v:n.v}));evs.sort((a,b)=>a.t-b.t);
  lenS=r.len*spt;ei=0;t0=ctx.currentTime+.08;playing=true;tick();timer=setInterval(tick,25)}
