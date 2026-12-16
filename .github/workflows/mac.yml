@@ -1,0 +1,30 @@
+name: Mac build
+on: [push, workflow_dispatch]
+jobs:
+  mac:
+    runs-on: macos-14
+    defaults:
+      run:
+        working-directory: plugin
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build AU and VST3 (Apple silicon + Intel)
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DWB_BUILD_TESTS=ON
+          cmake --build build --config Release -j 4 --target WritersBox_AU WritersBox_VST3 EngineTest
+      - name: Check the AU the way Logic does
+        run: |
+          killall -9 AudioComponentRegistrar || true
+          auval -v aumu Wbx1 Bmus
+      - name: Pack
+        run: |
+          mkdir -p out
+          cp -R build/WritersBox_artefacts/Release/AU/WritersBox.component out/
+          cp -R build/WritersBox_artefacts/Release/VST3/WritersBox.vst3 out/
+          cp install-mac.command out/
+          codesign --force --deep --sign - out/WritersBox.component out/WritersBox.vst3
+          cd out && zip -qry ../WritersBox-mac.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WritersBox-mac
+          path: plugin/WritersBox-mac.zip

@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>WritersBox Plugin</title>
+<meta name="claude:search" content="A song-building window for WritersBox: pick a key, genre and tempo, press Build, and get chords, drums, bass and keys you can play and save as MIDI. Dark purple and gold music app with a chord grid, part rows with MIDI tiles, and a Coach that teaches Logic and Reaper basics. Also known as a songwriting plugin or chord and drum generator.">
+<style>
+:root{color-scheme:dark;--bg:#120c22;--panel:#1d1535;--panel2:#261c45;--line:#3a2d63;--text:#f4ecd8;--mute:#a99cc8;--gold:#d6b25e;--gold2:#f0d48a;--pink:#e05aa8;--teal:#5fd3e0;--blue:#6e8dfa;--green:#69d49a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;overscroll-behavior:none}
+body{background:linear-gradient(180deg,rgba(18,12,34,.55),var(--bg) 340px),url(stage.webp) center top/cover no-repeat fixed}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+.app{max-width:980px;margin:0 auto;padding:10px 12px calc(84px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:10px;padding:4px 0 10px}
+header img{width:40px;height:40px}
+.brand{font-weight:800;letter-spacing:.06em;font-size:20px;text-transform:uppercase}
+.brand small{display:block;font-size:10px;letter-spacing:.24em;color:var(--gold);font-weight:700}
+.sp{flex:1}
+.pill{border:1px solid var(--line);background:rgba(29,21,53,.85);border-radius:999px;padding:7px 13px;font-weight:700;font-size:13px}
+.pill.on{border-color:var(--gold);color:var(--gold2)}
+.q{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--mute);color:var(--mute);font-size:12px;font-weight:800;margin-left:6px;vertical-align:middle;cursor:pointer}
+.card{background:rgba(29,21,53,.92);border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0;backdrop-filter:blur(6px)}
+.ttl{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--mute);font-weight:800;margin:0 0 8px;display:flex;align-items:center}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl{display:flex;flex-direction:column;gap:3px;min-width:84px}
+.ctl label{font-size:11px;color:var(--mute);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+select,.num{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:40px}
+.num{width:84px;text-align:center}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;min-height:40px}
+.seg button{padding:8px 12px;background:var(--panel2);font-weight:700}
+.seg button.on{background:var(--gold);color:#1b1206}
+.build{margin-left:auto;background:linear-gradient(180deg,var(--gold2),var(--gold));color:#1b1206;font-weight:900;letter-spacing:.12em;text-transform:uppercase;border-radius:14px;padding:12px 22px;font-size:16px;box-shadow:0 4px 18px rgba(214,178,94,.35)}
+.build:active{transform:translateY(1px)}
+.daw{font-size:10px;color:var(--teal);font-weight:800;letter-spacing:.1em}
+option{background:#261c45;color:#f4ecd8}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#3a2d63;border-radius:10px}
+/* sections */
+.secs{display:grid;gap:10px}
+.sec{position:relative;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px;transition:transform .15s,opacity .15s;touch-action:pan-y}
+.sec.cur{border-color:var(--gold)}
+.sech{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.sname{font-weight:800;font-size:15px;padding:4px 10px;border-radius:8px;background:rgba(214,178,94,.12);color:var(--gold2)}
+.times{font-weight:800;font-size:13px;padding:4px 10px;border-radius:8px;border:1px solid var(--line)}
+.icon{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);display:grid;place-items:center;font-size:17px;background:var(--panel)}
+.bars{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 4px;text-align:center;font-weight:800;font-size:18px;min-height:52px}
+.chip.play{border-color:var(--teal);box-shadow:0 0 0 2px rgba(95,211,224,.35) inset}
+.chip small{display:block;font-size:10px;color:var(--mute);font-weight:700}
+.add{width:100%;border:1px dashed var(--line);border-radius:14px;padding:10px;color:var(--mute);font-weight:800}
+/* parts */
+.part{display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.part:first-of-type{border-top:0}
+.pname{display:flex;align-items:center;gap:10px;font-weight:800;min-width:96px}
+.dot{width:12px;height:12px;border-radius:50%}
+.tog{width:46px;height:28px;border-radius:999px;background:#3a3157;position:relative;flex:none}
+.tog::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#cfc6e6;transition:left .15s}
+.tog.on{background:var(--gold)}.tog.on::after{left:21px;background:#1b1206}
+.drag{display:flex;align-items:center;gap:6px;padding:9px 12px;border-radius:12px;background:linear-gradient(180deg,#2f2458,#241b45);border:1px solid var(--teal);color:var(--teal);font-weight:900;font-size:13px;letter-spacing:.06em;cursor:grab;touch-action:none;text-decoration:none}
+.drag .grip{font-size:16px;line-height:1;letter-spacing:-2px}
+.drag.all{border-color:var(--gold);color:var(--gold2)}
+.save{font-size:12px;color:var(--mute);font-weight:700;text-decoration:underline}
+/* transport */
+.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(18,12,34,.96);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));z-index:5}
+.bar .in{max-width:980px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.playb{width:56px;height:56px;border-radius:50%;background:var(--teal);color:#0b1720;font-size:22px;font-weight:900;display:grid;place-items:center}
+.playb.on{background:var(--pink);color:#fff}
+.pos{font-variant-numeric:tabular-nums;font-weight:800;color:var(--mute)}
+/* coach */
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(380px,100%);background:#1a1230;border-left:1px solid var(--line);transform:translateX(105%);transition:transform .2s;z-index:9;display:flex;flex-direction:column}
+.drawer.open{transform:none}
+.dh{display:flex;align-items:center;gap:8px;padding:14px;border-bottom:1px solid var(--line)}
+.dh b{font-size:17px}
+.db{overflow:auto;padding:12px 14px 40px;flex:1}
+.stars{color:var(--gold2);font-weight:900;letter-spacing:.1em}
+.ms{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0;background:var(--panel)}
+.ms.done{border-color:var(--green)}
+.msh{display:flex;align-items:center;gap:10px}
+.mn{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:900;background:var(--panel2);border:1px solid var(--line);flex:none}
+.ms.done .mn{background:var(--green);color:#0d2016;border-color:var(--green)}
+.ms.next{border-color:var(--gold)}
+.ms ol{margin:8px 0 2px 4px;padding-left:20px;color:#ddd3f0;font-size:14px}
+.ms ol li{margin:4px 0}
+kbd{background:#2c2350;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 6px;font:700 12px/1.6 ui-monospace,Menlo,monospace}
+.check{margin-left:auto;font-size:12px;font-weight:800;border:1px solid var(--line);border-radius:999px;padding:5px 10px}
+.ms.done .check{border-color:var(--green);color:var(--green)}
+/* pickers + bubbles */
+.scrim{position:fixed;inset:0;background:rgba(5,3,12,.6);z-index:10;display:none;align-items:flex-end;justify-content:center}
+.scrim.open{display:flex}
+.sheet{background:#1d1535;border:1px solid var(--line);border-radius:18px 18px 0 0;padding:14px 14px calc(18px + env(safe-area-inset-bottom));width:min(560px,100%)}
+.sheet h3{margin:0 0 10px;font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.grid .chip.sel{border-color:var(--gold);color:var(--gold2)}
+.tip{position:fixed;z-index:11;max-width:260px;background:#2a2050;border:1px solid var(--gold);border-radius:12px;padding:10px 12px;font-size:13px;display:none}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#2a2050;border:1px solid var(--line);border-radius:999px;padding:9px 16px;font-weight:700;font-size:13px;opacity:0;transition:opacity .2s;z-index:12;pointer-events:none}
+.toast.show{opacity:1}
+.help p{margin:6px 0;color:#ddd3f0}
+.help b{color:var(--gold2)}
+@media (max-width:560px){.bars{grid-template-columns:repeat(2,1fr)}.part{grid-template-columns:auto 1fr auto}.part .save{display:none}.build{width:100%;margin-left:0}.chip{font-size:17px}}
+</style>
+</head>
+<body>
+<div class="app">
+ <header>
+  <img src="coin.webp" alt="">
+  <div class="brand">WritersBox<small>Barrington Music</small></div>
+  <div class="sp"></div>
+  <button class="pill" id="coachBtn">Coach <span id="coachCount" class="stars"></span></button>
+  <button class="pill" id="helpBtn">?</button>
+ </header>
+
+ <div class="card">
+  <div class="row">
+   <div class="ctl"><label>Key</label><select id="key"></select></div>
+   <div class="ctl"><label>&nbsp;</label><div class="seg" id="mode"><button data-v="major">Major</button><button data-v="minor">Minor</button></div></div>
+   <div class="ctl"><label>Tempo <span class="daw" id="dawTag"></span></label><input class="num" id="bpm" type="number" min="40" max="240" inputmode="numeric"></div>
+   <div class="ctl"><label>Genre</label><select id="genre"></select></div>
+   <button class="build" id="build">Build</button>
+  </div>
+ </div>
+
+ <div class="card">
+  <div class="ttl">Song<span class="q" data-tip="Tap a chord to change it. Swipe a section right to remove it. The die makes a new drum groove for that section.">?</span></div>
+  <div class="secs" id="secs"></div>
+  <button class="add" id="addSec" style="margin-top:10px">+ Section</button>
+ </div>
+
+ <div class="card">
+  <div class="ttl">Parts<span class="q" data-tip="Drag a MIDI tile onto a track in your DAW. On a phone, tap it to save the file.">?</span></div>
+  <div id="parts"></div>
+  <div class="part">
+   <div class="pname"><span class="dot" style="background:var(--gold)"></span>Whole song</div><div></div>
+   <a class="drag all" data-part="all" href="#"><span class="grip">⋮⋮</span>MIDI</a>
+   <button class="save" data-save="all">Save</button>
+  </div>
+ </div>
+
+ <div class="card help" id="help" hidden>
+  <div class="ttl">Help</div>
+  <p><b>Build</b> writes new chords and drums for every section.</p>
+  <p><b>Key, Major/Minor, Genre</b> set the sound. Genre also picks the bass and keys style.</p>
+  <p><b>Chords</b>: tap one to pick another chord from the key.</p>
+  <p><b>Sections</b>: tap the name to rename, tap ×2 to repeat more, swipe right to remove.</p>
+  <p><b>MIDI tiles</b>: drag onto a DAW track. Each part lands as its own clip, ready in the piano roll.</p>
+  <p><b>Coach</b>: short missions that teach your DAW, one step at a time.</p>
+  <p><b>In your DAW</b>: tempo follows the DAW, and the song plays from bar 1 when the DAW plays. Once you drag the parts onto tracks, turn <b>Sound</b> off so you don't hear them twice.</p>
+ </div>
+</div>
+
+<div class="bar"><div class="in">
+ <button class="playb" id="play">▶</button>
+ <div><div style="font-weight:800" id="nowSec">Ready</div><div class="pos" id="pos">Bar 1</div></div>
+ <div class="sp"></div>
+ <button class="pill on" id="sound" hidden>Sound</button>
+</div></div>
+
+<div class="drawer" id="coach">
+ <div class="dh"><b>Coach</b><span class="stars" id="coachStars"></span><div class="sp"></div>
+  <div class="seg" id="dawSel"><button data-v="logic">Logic</button><button data-v="reaper">Reaper</button></div>
+  <button class="icon" id="coachX">✕</button></div>
+ <div class="db" id="missions"></div>
+</div>
+
+<div class="scrim" id="scrim"><div class="sheet" id="sheet"></div></div>
+<div class="tip" id="tip"></div>
+<div class="toast" id="toast"></div>
+
+<script src="bricks/bm-song.js"></script>
+<script src="bricks/bm-arrange.js"></script>
+<script src="bricks/bm-writer.js"></script>
+<script src="bricks/bm-midi.js"></script>
+<script src="bricks/bm-sampler.js"></script>
+<script src="bricks/bm-coach.js"></script>
+<script>
+(function(){
+const W=BM.writer,$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+/* ---------- the plugin bridge (JUCE WebView); in a browser it stays null ---------- */
+const J=window.__JUCE__&&window.__JUCE__.backend?window.__JUCE__.backend:null;
+const NATIVE=!!J;
+let pid=1;const waits=new Map();
+if(J)J.addEventListener('__juce__complete',({promiseId,result})=>{const w=waits.get(promiseId);if(w){waits.delete(promiseId);w(result)}});
+function call(name,...params){if(!J)return Promise.resolve(null);
+ const fns=(window.__JUCE__.initialisationData||{}).__juce__functions||[];if(!fns.includes(name))return Promise.resolve(null);
+ return new Promise(res=>{const id=pid++;waits.set(id,res);J.emitEvent('__juce__invoke',{name,params,resultId:id})})}
+
+/* ---------- song ---------- */
+const LSK='wb-plugin-song';
+let song=null,host={bpm:0,playing:false,ppq:0,name:''};
+function load(){try{const s=JSON.parse(localStorage.getItem(LSK)||'null');if(s&&s.v===1)return s}catch(e){}return W.fresh({genre:'Pop',key:'C'})}
+let saveT=0;
+function changed(){render();clearTimeout(saveT);saveT=setTimeout(()=>{const j=JSON.stringify(song);try{localStorage.setItem(LSK,j)}catch(e){}
+ call('setSong',j,JSON.stringify(eventsForNative()))},120)}
+function eventsForNative(){const r=W.render(song);return{ppq:r.ppq,len:r.len,bpm:song.bpm,parts:r.parts,secs:r.secs}}
+
+/* ---------- top controls ---------- */
+const KEYS=['C','Db','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+$('#key').innerHTML=KEYS.map(k=>`<option>${k}</option>`).join('');
+$('#genre').innerHTML=W.GENRES.map(k=>`<option>${k}</option>`).join('');
+$('#key').onchange=e=>{reKey(e.target.value,song.mode)};
+$('#mode').onclick=e=>{const b=e.target.closest('button');if(b)reKey(song.key,b.dataset.v)};
+$('#bpm').onchange=e=>{song.bpm=Math.max(40,Math.min(240,+e.target.value||100));changed()};
+$('#genre').onchange=e=>{song=W.setGenre(song,e.target.value);changed();toast(e.target.value+' groove')};
+$('#build').onclick=()=>{unlock();song=W.build(song);changed();coachMark('build');toast('New song')};
+/* changing key or mode keeps each chord's place in the key */
+function reKey(key,mode){const old=W.diatonic(song);song.key=key;song.mode=mode;const nw=W.diatonic(song);
+ song.sections.forEach(sec=>{sec.bars=sec.bars.map(b=>b.split('_').map(c=>{const i=old.indexOf(c);return i>=0?nw[i]:c}).join('_'))});changed()}
+
+/* ---------- sections ---------- */
+let curBar=-1;
+function render(){
+ $('#key').value=song.key;$$('#mode button').forEach(b=>b.classList.toggle('on',b.dataset.v===song.mode));
+ $('#bpm').value=song.bpm;$('#genre').value=song.genre;
+ const dawTempo=NATIVE&&host.bpm>0;$('#bpm').disabled=dawTempo;$('#dawTag').textContent=dawTempo?'DAW':'';
+ const deg=W.diatonic(song);let barN=0;
+ $('#secs').innerHTML=song.sections.map((sec,i)=>{const start=barN;barN+=sec.bars.length*(sec.times||1);
+  return`<div class="sec" data-i="${i}"><div class="sech"><button class="sname" data-act="name">${sec.name}</button>
+  <button class="times" data-act="times">×${sec.times||1}</button><div class="sp"></div>
+  <button class="icon" data-act="dice" title="New drums">⚄</button></div>
+  <div class="bars">${sec.bars.map((b,j)=>{const dI=deg.indexOf(b);return`<button class="chip" data-act="chord" data-j="${j}" data-start="${start}" data-len="${sec.bars.length}" data-times="${sec.times||1}">${b.replace('_',' ')}<small>${dI>=0?RN(dI):'&nbsp;'}</small></button>`}).join('')}</div></div>`}).join('');
+ $('#addSec').style.display=song.sections.length>=4?'none':'';
+ renderParts();markBar()}
+const RN=i=>(song.mode==='minor'?['i','ii°','III','iv','v','VI','VII']:['I','ii','iii','IV','V','vi','vii°'])[i];
+$('#secs').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||swiped)return;const i=+b.closest('.sec').dataset.i,sec=song.sections[i];
+ if(b.dataset.act==='name'){const N=W.NAMES,used=song.sections.filter(x=>x!==sec).map(x=>x.name);let k=N.indexOf(sec.name);for(let n=0;n<N.length;n++){k=(k+1)%N.length;if(!used.includes(N[k]))break}sec.name=N[k];changed()}
+ else if(b.dataset.act==='times'){const T=[1,2,4];sec.times=T[(T.indexOf(sec.times||1)+1)%T.length];changed()}
+ else if(b.dataset.act==='dice'){sec.drums=W.randDrums();changed();toast('New '+sec.name+' drums')}
+ else if(b.dataset.act==='chord')chordPicker(i,+b.dataset.j)});
+$('#addSec').onclick=()=>{if(song.sections.length>=4)return;const used=song.sections.map(s=>s.name),nm=W.NAMES.find(n=>!used.includes(n))||'Bridge';
+ const base=JSON.parse(JSON.stringify(song.sections[song.sections.length-1]));base.name=nm;base.times=1;base.lock=false;
+ const tmp=W.build({...song,sections:[base]},{keepDrums:true});song.sections.push(tmp.sections[0]);changed()};
+/* swipe right to remove a section */
+let swiped=false;
+(function(){let sx=0,sy=0,el=null,dx=0,live=false;
+ $('#secs').addEventListener('pointerdown',e=>{el=e.target.closest('.sec');if(!el)return;sx=e.clientX;sy=e.clientY;dx=0;live=false;swiped=false});
+ window.addEventListener('pointermove',e=>{if(!el)return;const x=e.clientX-sx,y=e.clientY-sy;if(!live){if(Math.abs(y)>14){el=null;return}if(x>14&&Math.abs(x)>Math.abs(y)*1.5)live=true;else return}
+  dx=Math.max(0,x);el.style.transform=`translateX(${dx}px)`;el.style.opacity=String(Math.max(.3,1-dx/300))});
+ window.addEventListener('pointerup',()=>{if(!el)return;const w=el.offsetWidth,th=Math.min(140,Math.max(70,w*.3));
+  if(live){swiped=true;setTimeout(()=>swiped=false,400);
+   if(dx>th){if(song.sections.length<=1){toast('Keep one section')}else{song.sections.splice(+el.dataset.i,1);changed()}}}
+  el.style.transform='';el.style.opacity='';el=null})})();
+function chordPicker(i,j){const sec=song.sections[i],deg=W.diatonic(song),cur=sec.bars[j];
+ sheet(`<h3>${sec.name} · bar ${j+1}</h3><div class="grid">${deg.map((c,k)=>`<button class="chip${c===cur?' sel':''}" data-c="${c}">${c}<small>${RN(k)}</small></button>`).join('')}
+  <button class="chip" data-c="${cur.split('_')[0]}_${deg[4]}">Split<small>${cur.split('_')[0]} ${deg[4]}</small></button></div>`,e=>{const b=e.target.closest('[data-c]');if(!b)return;
+  sec.bars[j]=b.dataset.c;closeSheet();changed();if(NATIVE||ctx)previewChord(b.dataset.c)})}
+
+/* ---------- parts ---------- */
+const PARTS=[['drums','Drums','var(--pink)',null],['bass','Bass','var(--blue)',W.BASS],['keys','Keys','var(--teal)',W.KEYS]];
+function renderParts(){$('#parts').innerHTML=PARTS.map(([id,nm,col,styles])=>{const p=song.parts[id];
+ return`<div class="part"><div class="pname"><button class="tog${p.on?' on':''}" data-tog="${id}" aria-label="${nm} on"></button><span class="dot" style="background:${col}"></span>${nm}</div>
+ <div>${styles?`<select data-style="${id}">${styles.map(s=>`<option${s===p.style?' selected':''}>${s}</option>`).join('')}</select>`:`<span style="color:var(--mute);font-size:13px">${song.genre} groove</span>`}</div>
+ <a class="drag" data-part="${id}" href="#"><span class="grip">⋮⋮</span>MIDI</a><button class="save" data-save="${id}">Save</button></div>`}).join('')}
+$('#parts').addEventListener('click',e=>{const t=e.target.closest('[data-tog]');if(t){const p=song.parts[t.dataset.tog];p.on=!p.on;changed()}});
+$('#parts').addEventListener('change',e=>{const s=e.target.closest('[data-style]');if(s){song.parts[s.dataset.style].style=s.value;changed()}});
+
+/* ---------- MIDI out: drag to the DAW, or save ---------- */
+const PROG={bass:33,keys:0};
+function midiFor(part){const one=part!=='all',src=one?JSON.parse(JSON.stringify(song)):song;if(one)src.parts[part].on=true;
+ const r=W.render(src),list=part==='all'?['drums','bass','keys']:[part];
+ const tracks=list.filter(k=>song.parts[k].on||part!=='all').map(k=>({name:k[0].toUpperCase()+k.slice(1),drum:k==='drums',prog:PROG[k],notes:r.parts[k]}));
+ return{bytes:BM.midi.file(tracks,{bpm:song.bpm,ts:'4/4',name:'WritersBox'}),name:`WritersBox ${song.key}${song.mode==='minor'?'m':''} ${part==='all'?'Song':part[0].toUpperCase()+part.slice(1)}.mid`}}
+let blobUrls={};
+function urlFor(part){const m=midiFor(part);if(blobUrls[part])URL.revokeObjectURL(blobUrls[part]);blobUrls[part]=URL.createObjectURL(BM.midi.blob(m.bytes));return{url:blobUrls[part],name:m.name,bytes:m.bytes}}
+/* in the plugin the drag starts once the mouse moves with the button down, so the Mac sees a real drag */
+let nd=null;
+document.addEventListener('pointerdown',e=>{const d=e.target.closest('.drag');if(!d)return;
+ if(NATIVE){e.preventDefault();nd={part:d.dataset.part,x:e.clientX,y:e.clientY,sent:false};return}
+ const m=urlFor(d.dataset.part);d.href=m.url;d.download=m.name;d.draggable=true});
+document.addEventListener('pointermove',e=>{if(!nd||nd.sent)return;if(Math.hypot(e.clientX-nd.x,e.clientY-nd.y)<5)return;nd.sent=true;
+ const m=midiFor(nd.part);call('dragMidi',m.name,BM.midi.b64(m.bytes)).then(r=>{if(r==='ok')coachMark('drag');else if(r==='saved')toast('Saved to Music › WritersBox. Drag it from Finder.')})});
+document.addEventListener('pointerup',()=>{nd=null});
+document.addEventListener('dragstart',e=>{const d=e.target.closest('.drag');if(!d||NATIVE)return;const m=urlFor(d.dataset.part);
+ try{e.dataTransfer.setData('DownloadURL',`audio/midi:${m.name}:${m.url}`)}catch(x){}e.dataTransfer.setData('text/uri-list',m.url);coachMark('drag')});
+document.addEventListener('click',e=>{const d=e.target.closest('.drag');if(d&&NATIVE){e.preventDefault();return}
+ const s=e.target.closest('[data-save]');if(!s)return;const m=midiFor(s.dataset.save);
+ if(NATIVE){call('saveMidi',m.name,BM.midi.b64(m.bytes)).then(r=>{if(r)toast('Saved to Music › WritersBox')});return}
+ if(dl){const z=BM.midi.zip(s.dataset.save==='all'?['drums','bass','keys'].map(k=>midiFor(k)).concat([m]).map(x=>({name:x.name,bytes:x.bytes})):[{name:m.name,bytes:m.bytes}]);
+  dl.save({filename:m.name.replace(/\.mid$/,'.zip'),data:z}).then(()=>toast('Saved')).catch(()=>{});return}
+ const u=urlFor(s.dataset.save),a=document.createElement('a');a.href=u.url;a.download=u.name;document.body.appendChild(a);a.click();a.remove()});
+
+/* inside a claude.ai page, files are saved through the page's downloads helper (as a .zip) */
+let dl=null;if(!NATIVE&&window.claude&&window.claude.use)window.claude.use('downloads').then(x=>{dl=x}).catch(()=>{});
+
+/* ---------- preview: in a DAW the plugin plays it; in a browser, real samples ---------- */
+let ctx=null,inst={},drumBuf={},playing=false,t0=0,timer=0,evs=[],ei=0,lenS=0,master=null;
+const DR={36:'K',38:'S',42:'H',46:'O',49:'C',51:'R',50:'T1',47:'T2',43:'T3'};
+function unlock(){if(NATIVE)return;if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=.8;master.connect(ctx.destination);
+ BMSampler.load(ctx,'bass-t','samples/').then(x=>inst.bass=x).catch(()=>{});BMSampler.load(ctx,'keys-salamander','samples/').then(x=>inst.keys=x).catch(()=>{});
+ Object.values(DR).forEach(k=>fetch(`drums/${k}_h1.mp3`).then(r=>r.arrayBuffer()).then(a=>ctx.decodeAudioData(a)).then(b=>drumBuf[k]=b).catch(()=>{}))}
+ BMSampler.unlock(ctx)}
+function hitDrum(p,when,v){const b=drumBuf[DR[p]];if(!b)return;const s=ctx.createBufferSource(),gn=ctx.createGain();s.buffer=b;gn.gain.value=(v/127)*.9;s.connect(gn).connect(master);s.start(when)}
+function previewChord(c){const v=BM.arrange.voicing(c.split('_')[0],'piano');if(!v)return;if(NATIVE){call('previewNotes',v.p.concat(v.lo||[]));return}unlock();if(!inst.keys)return;const t=ctx.currentTime+.02;v.p.concat(v.lo||[]).forEach(p=>inst.keys.play(master,p,t,1.2,.7))}
+function startWeb(){unlock();const r=W.render(song),spt=60/song.bpm/r.ppq;evs=[];
+ for(const k of ['drums','bass','keys'])r.parts[k].forEach(n=>evs.push({k,t:n.t*spt,d:n.d*spt,p:n.p,v:n.v}));evs.sort((a,b)=>a.t-b.t);
+ lenS=r.len*spt;ei=0;t0=ctx.currentTime+.08;playing=true;tick();timer=setInterval(tick,25)}
+function tick(){const now=ctx.currentTime,ahead=now+.12;
+ while(true){if(ei>=evs.length){t0+=lenS;ei=0}const e=evs[ei],at=t0+e.t;if(at>ahead)break;ei++;if(at<now-.05)continue;
+  if(e.k==='drums')hitDrum(e.p,at,e.v);else if(inst[e.k])inst[e.k].play(master,e.p,at,e.d,e.v/127*(e.k==='bass'?.9:.55))}
+ showPos(((now-t0)%lenS+lenS)%lenS/(60/song.bpm*4))}
+function stopWeb(){playing=false;clearInterval(timer);if(master){master.gain.setTargetAtTime(0,ctx.currentTime,.02);setTimeout(()=>{master.gain.value=.8},120)}}
+$('#play').onclick=()=>{if(NATIVE){playing=!playing;call('preview',playing);$('#play').classList.toggle('on',playing);$('#play').textContent=playing?'■':'▶';if(playing)coachMark('play');return}
+ if(playing)stopWeb();else{startWeb();coachMark('play')}$('#play').classList.toggle('on',playing);$('#play').textContent=playing?'■':'▶';if(!playing)showPos(-1)};
+function showPos(bars){const b=Math.floor(bars);if(bars<0){curBar=-1;$('#pos').textContent='Bar 1';$('#nowSec').textContent='Ready';markBar();return}
+ if(b!==curBar){curBar=b;const r=W.render(song),s=[...r.secs].reverse().find(x=>x.bar<=b);$('#pos').textContent='Bar '+(b+1);$('#nowSec').textContent=s?s.name:'';markBar()}}
+function markBar(){$$('.chip.play').forEach(c=>c.classList.remove('play'));if(curBar<0)return;
+ $$('#secs .chip').forEach(c=>{const st=+c.dataset.start,len=+c.dataset.len,tm=+c.dataset.times,j=+c.dataset.j;if(curBar>=st&&curBar<st+len*tm&&(curBar-st)%len===j)c.classList.add('play')})}
+$('#sound').onclick=e=>{const on=!e.target.classList.contains('on');e.target.classList.toggle('on',on);call('setSound',on)};
+
+/* ---------- DAW link ---------- */
+if(J){J.addEventListener('host',h=>{const was=host.bpm>0;host=Object.assign(host,h);
+  if(host.bpm>0&&Math.round(host.bpm)!==song.bpm){song.bpm=Math.round(host.bpm);changed()}else if(was!==(host.bpm>0))render();
+  if(host.ppq>=0&&(host.playing||playing))showPos(host.ppq%(W.render(song).bars*4)/4);else if(!playing)showPos(-1);
+  Coach.setHost(host.name)});
+ $('#sound').hidden=false}
+
+/* ---------- small things ---------- */
+function sheet(html,onclick){$('#sheet').innerHTML=html;$('#sheet').onclick=onclick;$('#scrim').classList.add('open')}
+function closeSheet(){$('#scrim').classList.remove('open')}
+$('#scrim').onclick=e=>{if(e.target.id==='scrim')closeSheet()};
+let tt=0;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),1400)}
+document.addEventListener('click',e=>{const q=e.target.closest('.q'),tip=$('#tip');if(!q){tip.style.display='none';return}
+ tip.textContent=q.dataset.tip;tip.style.display='block';const r=q.getBoundingClientRect();tip.style.left=Math.max(8,Math.min(innerWidth-270,r.left-120))+'px';tip.style.top=(r.bottom+8)+'px'});
+$('#helpBtn').onclick=()=>{const h=$('#help');h.hidden=!h.hidden;if(!h.hidden)h.scrollIntoView({behavior:'smooth'})};
+document.addEventListener('gesturestart',e=>e.preventDefault());
+let lastTouch=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lastTouch<300)e.preventDefault();lastTouch=n},{passive:false});
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&!NATIVE&&e.target.tagName!=='INPUT'&&e.target.tagName!=='SELECT'){e.preventDefault();$('#play').click()}});
+
+/* ---------- Coach ---------- */
+const Coach=BM.coach.mount({drawer:$('#coach'),list:$('#missions'),stars:[$('#coachStars'),$('#coachCount')],seg:$('#dawSel'),open:$('#coachBtn'),close:$('#coachX'),native:NATIVE,toast});
+function coachMark(what){Coach.mark(what)}
+
+/* ---------- start ---------- */
+async function start(){let s=null;if(NATIVE){const j=await call('getSong');try{s=j?JSON.parse(j):null}catch(e){}}
+ song=s&&s.v===1?s:load();render();call('setSong',JSON.stringify(song),JSON.stringify(eventsForNative()));call('ready')}
+start();
+window.WB={get song(){return song},render:()=>W.render(song)};
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+plugin/build/
+plugin/build-mac/
+web/samples/
+ref/
+*.zip
