@@ -6,6 +6,7 @@
    BM.writer.fresh(opts)               -> a new song {key, mode, bpm, ts, genre, sections, parts}
    BM.writer.build(song, opts)         -> the same song with new chords and new drums ("Build")
    BM.writer.diatonic(song)            -> the 7 chords of the key (names), for the chord picker
+   A chord name ending in ^ ("C^") plays an octave up: Lite's 8th pad. BM.writer.up(name) -> [name, 0 or 12]
    BM.writer.randDrums(), genDrums(g)  -> a 16-step drum groove {K:[..16], S, H, ...} (0 off, 1 on, 2 accent, 3 ghost)
    BM.writer.render(song)              -> {ppq, bars, len, parts:{drums:[{t,d,p,v}], bass:[...], keys:[...]}}  (ticks)
    Times: 480 ticks per quarter note; 16 steps per bar of 4/4. v0.1 writes 4/4 only. */
@@ -84,6 +85,8 @@ function setGenre(song,genre){const s=JSON.parse(JSON.stringify(song));s.genre=g
 
 /* MIDI helpers */
 const above=(pc,min)=>min+((((pc-min)%12)+12)%12);
+/* a chord name ending in ^ is the same chord an octave up (Lite's 8th pad, I an octave up) */
+const up=n=>n&&/\^$/.test(n)?[n.slice(0,-1),12]:[n,0];
 function chordsOfBar(bar){return String(bar||'').split('_').map(x=>x.trim()).filter(Boolean)}
 /* the chord sounding at step s of a bar (bars like "C_G" split on the half bar) */
 function chordAt(bar,s){const parts=chordsOfBar(bar);if(!parts.length)return null;const k=Math.min(parts.length-1,Math.floor(s*parts.length/16));return parts[k]}
@@ -99,19 +102,19 @@ function render(song){const out={drums:[],bass:[],keys:[]},secs=[];let bar=0;
      for(const row in D){const a=D[row];for(let s=0;s<16;s++){const v=a[s];if(!v)continue;out.drums.push({t:t0+s*STEP,d:STEP,p:GMD[row],v:v===2?110:v===3?50:85})}}}
     /* bass */
     if(song.parts.bass.on){const f=BP[song.parts.bass.style]||BP['Root 8ths'];
-     for(let s=0;s<16;s++){const a=f(s);if(!a)continue;const name=chordAt(b,s);const pc=name&&S().pcs(name);if(!pc)continue;
-      const root=above(pc.bass,28)+12*(song.parts.bass.oct|0);let m=root,d=STEP*3.6;const rem=nextChange(b,s)-s;
+     for(let s=0;s<16;s++){const a=f(s);if(!a)continue;const [name,u]=up(chordAt(b,s));const pc=name&&S().pcs(name);if(!pc)continue;
+      const root=above(pc.bass,28)+12*(song.parts.bass.oct|0)+u;let m=root,d=STEP*3.6;const rem=nextChange(b,s)-s;
       if(a==='W')d=STEP*rem*.97;else if(a==='r')d=STEP*.9;else if(a==='F')m=root+7;else if(a==='O'){m=root+12;d=STEP*.9}else if(a==='f'){m=root+7;d=STEP*.9}
       else if(a==='K'){const bi4=s/4,iv=pc.pcs.map(x=>((x-pc.root)+12)%12);if(bi4===1)m=root+(iv[1]||4);else if(bi4===2)m=root+(iv[2]||7);
-       else if(bi4===3){const nb=bars[(bi+1)%bars.length],nc=S().pcs(chordAt(nb,0)||name);m=above(nc.bass,29)-1}}
+       else if(bi4===3){const nb=bars[(bi+1)%bars.length],nc=S().pcs(up(chordAt(nb,0))[0]||name);m=above(nc.bass,29)-1}}
       out.bass.push({t:t0+s*STEP,d:Math.max(30,Math.round(Math.min(d,rem*STEP))),p:m,v:a==='O'?95:85})}}
     /* keys: the same piano notes as the Chart Builder (BM.arrange voicing) */
     if(song.parts.keys.on){const f=KP[song.parts.keys.style]||KP['Long tones'],hits=[];for(let s=0;s<16;s++){const a=f(s);if(a)hits.push([s,a])}
      /* a chord change always gets a hit in held styles */
      chordsOfBar(b).forEach((x,k,arr)=>{const s=Math.round(k*16/arr.length);if(!hits.some(h=>h[0]===s))hits.push([s,hits.length?hits[0][1]:'L'])});
      hits.sort((x,y)=>x[0]-y[0]);
-     hits.forEach(([s,a],hi)=>{const name=chordAt(b,s);if(!name)return;const v=BM.arrange.voicing(name,'piano');if(!v)return;
-      const nxt=hi+1<hits.length?hits[hi+1][0]:16,end=Math.min(nxt,nextChange(b,s));const o12=12*(song.parts.keys.oct|0);
+     hits.forEach(([s,a],hi)=>{const [name,u]=up(chordAt(b,s));if(!name)return;const v=BM.arrange.voicing(name,'piano');if(!v)return;
+      const nxt=hi+1<hits.length?hits[hi+1][0]:16,end=Math.min(nxt,nextChange(b,s));const o12=12*(song.parts.keys.oct|0)+u;
       if(a==='A'){const notes=v.p.concat(v.p[0]+12);const p=notes[(s/2)%notes.length];out.keys.push({t:t0+s*STEP,d:STEP*2-20,p:p+o12,v:80});if(s===0&&v.lo)out.keys.push({t:t0,d:BAR/2,p:v.lo[0]+o12,v:70});return}
       const d=a==='P'?STEP*1.6:STEP*(end-s)-10;
       v.p.forEach(p=>out.keys.push({t:t0+s*STEP,d:Math.round(d),p:p+o12,v:a==='P'?78:72}));
@@ -119,5 +122,5 @@ function render(song){const out={drums:[],bass:[],keys:[]},secs=[];let bar=0;
     bar++})}});
  for(const k in out)out[k].sort((a,b)=>a.t-b.t||a.p-b.p);
  return{ppq:PPQ,bars:bar,len:bar*BAR,secs,parts:out}}
-BM.writer={PPQ,ROWS,GMD,GENRES,BASS,KEYS,PROGS,MPROGS,NAMES,diatonic,fresh,build,setGenre,genDrums,randDrums,render,chordAt};
+BM.writer={up,PPQ,ROWS,GMD,GENRES,BASS,KEYS,PROGS,MPROGS,NAMES,diatonic,fresh,build,setGenre,genDrums,randDrums,render,chordAt};
 })(typeof window!=="undefined"?window:this);
