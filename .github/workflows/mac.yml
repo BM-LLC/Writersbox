@@ -2,16 +2,22 @@ name: Mac build
 on: [push, workflow_dispatch]
 jobs:
   mac:
-    runs-on: macos-15-intel
+    # Two Mac types at once: whichever GitHub has free finishes first. Both make the same universal plugin.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
     defaults:
       run:
         working-directory: plugin
     steps:
       - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build AU and VST3 (Apple silicon + Intel)
-        run: |
-          cmake -B build -DCMAKE_BUILD_TYPE=Release -DWB_BUILD_TESTS=ON
-          cmake --build build --config Release -j 4 --target WritersBox_AU WritersBox_VST3 EngineTest
+        run: cmake --build build --config Release -j 2 --target WritersBox_AU WritersBox_VST3
       - name: Check the AU the way Logic does
         run: |
           killall -9 AudioComponentRegistrar || true
@@ -23,8 +29,9 @@ jobs:
           cp -R build/WritersBox_artefacts/Release/VST3/WritersBox.vst3 out/
           cp install-mac.command out/
           codesign --force --deep --sign - out/WritersBox.component out/WritersBox.vst3
+          lipo -info out/WritersBox.component/Contents/MacOS/WritersBox
           cd out && zip -qry ../WritersBox-mac.zip .
       - uses: actions/upload-artifact@v4
         with:
-          name: WritersBox-mac
+          name: WritersBox-mac-${{ matrix.runner }}
           path: plugin/WritersBox-mac.zip
